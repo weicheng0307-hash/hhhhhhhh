@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>台灣麻將算錢助手 - 實時記帳</title>
+    <meta name="description" content="專業的台灣麻將算錢工具，支持四人連線與自動計算，底台精確追蹤。">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=Noto+Sans+TC:wght@300;400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <!-- 引入實時同步引擎 -->
+    <script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header>
+            <div class="logo">
+                <span class="icon">🀄</span>
+                <h1>麻將<span>助手</span></h1>
+            </div>
+            <div class="room-info">
+                <div class="room-input-group">
+                    <input type="text" id="roomIdInput" placeholder="輸入房號 (例如: MJ888)" class="room-input">
+                    <button id="joinRoomBtn" class="btn-primary-sm">進入房間</button>
+                </div>
+                <div class="status-badge" id="syncStatus">
+                    <span class="dot offline"></span>
+                    <span id="statusText">尚未連線</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Scoreboard -->
+        <section class="scoreboard">
+            <div class="player-card" data-player="1" id="card1">
+                <div class="player-rank">#1</div>
+                <div class="player-name-container">
+                    <input type="text" class="player-name" value="玩家 1" data-player="1">
+                    <span class="edit-icon">✏️</span>
+                </div>
+                <div class="player-score" id="score1">0</div>
+                <div class="player-trend positive" id="trend1">+0</div>
+            </div>
+            <div class="player-card" data-player="2" id="card2">
+                <div class="player-rank">#2</div>
+                <div class="player-name-container">
+                    <input type="text" class="player-name" value="玩家 2" data-player="2">
+                    <span class="edit-icon">✏️</span>
+                </div>
+                <div class="player-score" id="score2">0</div>
+                <div class="player-trend" id="trend2">+0</div>
+            </div>
+            <div class="player-card" data-player="3" id="card3">
+                <div class="player-rank">#3</div>
+                <div class="player-name-container">
+                    <input type="text" class="player-name" value="玩家 3" data-player="3">
+                    <span class="edit-icon">✏️</span>
+                </div>
+                <div class="player-score" id="score3">0</div>
+                <div class="player-trend" id="trend3">+0</div>
+            </div>
+            <div class="player-card" data-player="4" id="card4">
+                <div class="player-rank">#4</div>
+                <div class="player-name-container">
+                    <input type="text" class="player-name" value="玩家 4" data-player="4">
+                    <span class="edit-icon">✏️</span>
+                </div>
+                <div class="player-score" id="score4">0</div>
+                <div class="player-trend" id="trend4">+0</div>
+            </div>
+        </section>
+
+        <!-- Main Actions -->
+        <main class="main-content">
+            <div class="config-panel glass">
+                <h3>遊戲設定</h3>
+                <div class="input-group">
+                    <label>底 (Base)</label>
+                    <input type="number" id="baseValue" value="50" step="10">
+                </div>
+                <div class="input-group">
+                    <label>台 (Rate)</label>
+                    <input type="number" id="rateValue" value="20" step="10">
+                </div>
+                <button id="resetAll" class="btn-secondary">重設遊戲</button>
+                <button id="shareState" class="btn-text" style="margin-top: 10px; width: 100%;">分享當前狀態 (JSON)</button>
+            </div>
+
+            <div class="action-panel glass">
+                <h3>新增紀錄</h3>
+                <form id="recordForm">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>贏家 (Winner)</label>
+                            <select id="winnerSelect" required>
+                                <option value="1">玩家 1</option>
+                                <option value="2">玩家 2</option>
+                                <option value="3">玩家 3</option>
+                                <option value="4">玩家 4</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>贏法 (Type)</label>
+                            <select id="winType" required>
+                                <option value="discard">放槍 (Discard)</option>
+                                <option value="self">自摸 (Self-draw)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row" id="loserRow">
+                        <div class="form-group">
+                            <label>輸家 (Loser)</label>
+                            <select id="loserSelect">
+                                <option value="1">玩家 1</option>
+                                <option value="2" selected>玩家 2</option>
+                                <option value="3">玩家 3</option>
+                                <option value="4">玩家 4</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>台數 (Tai)</label>
+                            <input type="number" id="taiCount" value="0" min="0">
+                        </div>
+                    </div>
+
+                    <div class="total-preview">
+                        預計金額: <span id="amountPreview">$50</span>
+                    </div>
+
+                    <button type="submit" class="btn-primary">確認送出</button>
+                </form>
+            </div>
+
+            <div class="history-panel glass">
+                <div class="history-header">
+                    <h3>最近紀錄</h3>
+                    <button id="undoBtn" class="btn-text">⟲ 撤銷上一步</button>
+                </div>
+                <div class="history-list" id="historyList">
+                    <!-- Logs will appear here -->
+                    <div class="empty-state">尚無紀錄</div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Notification system -->
+    <div id="notificationHost"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>
